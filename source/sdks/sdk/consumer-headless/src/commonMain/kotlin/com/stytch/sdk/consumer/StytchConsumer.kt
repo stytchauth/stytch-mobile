@@ -2,7 +2,6 @@ package com.stytch.sdk.consumer
 
 import com.stytch.sdk.StytchApi
 import com.stytch.sdk.StytchClient
-import com.stytch.sdk.consumer.StytchConsumerAuthenticationStateManager.Companion.SESSION_TOKEN_IDENTIFIER
 import com.stytch.sdk.consumer.biometrics.BiometricsClient
 import com.stytch.sdk.consumer.biometrics.BiometricsClientImpl
 import com.stytch.sdk.consumer.crypto.CryptoClient
@@ -291,7 +290,7 @@ internal class DefaultStytchConsumer(
     @Throws(StytchError::class, CancellationException::class)
     override suspend fun hydrate(sessionToken: String) {
         withContext(dispatchers.ioDispatcher) {
-            persistenceClient.save(SESSION_TOKEN_IDENTIFIER, sessionToken)
+            sessionManager.replaceSessionToken(sessionToken)
             networkingClient.startSessionUpdateJob(0L)
         }
     }

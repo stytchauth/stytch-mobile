@@ -277,6 +277,56 @@ class StytchB2BAuthenticationStateManagerTest {
             verify { platformClient.removeData("stytch_ist_expiration") }
         }
 
+    // --- replaceSessionToken ---
+
+    @Test
+    fun `replaceSessionToken discards the existing session and adopts the new token`() =
+        runTest(testDispatcher) {
+            val manager = createManager()
+            manager.update(fakeResponse)
+            manager.potentiallyUpdateIST(
+                object : B2BResponse {
+                    override val intermediateSessionToken = "ist-tok"
+                },
+            )
+
+            manager.replaceSessionToken("hydrated-token")
+
+            assertEquals("hydrated-token", manager.currentSessionToken)
+            assertEquals("ist-tok", manager.intermediateSessionTokenFlow.value)
+            assertNull(manager.memberFlow.value)
+            assertNull(manager.sessionFlow.value)
+            assertNull(manager.organizationFlow.value)
+            assertNull(manager.sessionJwtFlow.value)
+        }
+
+    @Test
+    fun `replaceSessionToken persists the new token`() =
+        runTest(testDispatcher) {
+            val manager = createManager()
+            manager.update(fakeResponse)
+            manager.replaceSessionToken("hydrated-token")
+            advanceUntilIdle()
+
+            val reloaded = createManager()
+            reloaded.hydrate()
+
+            assertEquals("hydrated-token", reloaded.currentSessionToken)
+            assertNull(reloaded.memberFlow.value)
+        }
+
+    @Test
+    fun `replaceSessionToken keeps the existing session when the token is unchanged`() =
+        runTest(testDispatcher) {
+            val manager = createManager()
+            manager.update(fakeResponse)
+
+            manager.replaceSessionToken(fakeToken)
+
+            assertEquals(fakeToken, manager.currentSessionToken)
+            assertEquals(fakeJwt, manager.sessionJwtFlow.value)
+        }
+
     // --- currentSessionToken ---
 
     @Test

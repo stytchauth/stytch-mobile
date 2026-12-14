@@ -117,6 +117,23 @@ internal class StytchB2BAuthenticationStateManager(
         }
     }
 
+    private suspend fun revokeSession() {
+        coroutineScope {
+            memberFlow.value = null
+            sessionFlow.value = null
+            organizationFlow.value = null
+            sessionTokenFlow.value = null
+            sessionJwtFlow.value = null
+            listOf(
+                async(dispatchers.ioDispatcher) { persistenceClient.remove(MEMBER_IDENTIFIER) },
+                async(dispatchers.ioDispatcher) { persistenceClient.remove(SESSION_IDENTIFIER) },
+                async(dispatchers.ioDispatcher) { persistenceClient.remove(ORGANIZATION_IDENTIFIER) },
+                async(dispatchers.ioDispatcher) { persistenceClient.remove(SESSION_TOKEN_IDENTIFIER) },
+                async(dispatchers.ioDispatcher) { persistenceClient.remove(SESSION_JWT_IDENTIFIER) },
+            ).awaitAll()
+        }
+    }
+
     override suspend fun revoke() {
         coroutineScope {
             memberFlow.value = null
@@ -136,6 +153,14 @@ internal class StytchB2BAuthenticationStateManager(
                 async(dispatchers.ioDispatcher) { persistenceClient.remove(IST_EXPIRATION) },
             ).awaitAll()
         }
+    }
+
+    /** Discards any current session and makes [sessionToken] the one requests authenticate with. */
+    suspend fun replaceSessionToken(sessionToken: String) {
+        if (sessionTokenFlow.value == sessionToken) return
+        revokeSession()
+        sessionTokenFlow.value = sessionToken
+        persistenceClient.save(SESSION_TOKEN_IDENTIFIER, sessionToken)
     }
 
     suspend fun hydrate() {
