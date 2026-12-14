@@ -53,7 +53,7 @@ internal class ConsumerNetworkingClient(
     override suspend fun updateSessionAndReturnExpiration(): Instant =
         try {
             val response = api.sessionsAuthenticate(SessionsAuthenticateRequest(configuration.defaultSessionDuration))
-            middleware.onSuccess(response)
+            middleware.onSuccess(response.data)
             return response.data.session.expiresAt ?: Instant.DISTANT_PAST
         } catch (e: ResponseException) {
             throw middleware.onError(e)

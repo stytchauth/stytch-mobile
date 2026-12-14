@@ -13,9 +13,11 @@ import com.stytch.sdk.data.StytchDispatchers
 import com.stytch.sdk.encryption.StytchEncryptionClient
 import com.stytch.sdk.persistence.StytchPlatformPersistenceClient
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -117,6 +119,20 @@ internal class ConsumerNetworkingClientTest {
         )
 
     @Test
+    fun `updateSessionAndReturnExpiration updates the session manager with the response data`() =
+        runTest(testDispatcher) {
+            val mockSession = mockk<ApiSessionV1Session>(relaxed = true)
+            every { mockSession.expiresAt } returns Clock.System.now() + 1.hours
+            val mockResponse = mockk<SessionsAuthenticateResponse>(relaxed = true)
+            every { mockResponse.session } returns mockSession
+            coEvery { mockApi.sessionsAuthenticate(any()) } returns StytchDataResponse(mockResponse)
+
+            makeClient().updateSessionAndReturnExpiration()
+
+            coVerify(exactly = 1) { sessionManager.update(mockResponse) }
+        }
+
+    @Test
     fun `updateSessionAndReturnExpiration returns session expiresAt`() =
         runTest(testDispatcher) {
             val futureInstant = Clock.System.now() + 1.hours
@@ -138,7 +154,9 @@ internal class ConsumerNetworkingClientTest {
             every { mockSession.expiresAt } returns null
             val mockResponse = mockk<SessionsAuthenticateResponse>(relaxed = true)
             every { mockResponse.session } returns mockSession
-            coEvery { mockApi.sessionsAuthenticate(any()) } returns StytchDataResponse(mockResponse)
+            // A DISTANT_PAST expiry reschedules the heartbeat immediately; stop it after one extra call
+            coEvery { mockApi.sessionsAuthenticate(any()) } returns StytchDataResponse(mockResponse) andThenThrows
+                CancellationException("stop heartbeat")
 
             val result = makeClient().updateSessionAndReturnExpiration()
 

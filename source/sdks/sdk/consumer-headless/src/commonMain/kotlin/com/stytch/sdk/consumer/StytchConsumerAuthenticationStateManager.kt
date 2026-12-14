@@ -92,6 +92,14 @@ internal class StytchConsumerAuthenticationStateManager(
         }
     }
 
+    /** Discards any current session and makes [sessionToken] the one requests authenticate with. */
+    suspend fun replaceSessionToken(sessionToken: String) {
+        if (sessionTokenFlow.value == sessionToken) return
+        revoke()
+        sessionTokenFlow.value = sessionToken
+        persistenceClient.save(SESSION_TOKEN_IDENTIFIER, sessionToken)
+    }
+
     suspend fun hydrate() {
         coroutineScope {
             listOf(

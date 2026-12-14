@@ -13,6 +13,7 @@ import com.stytch.sdk.data.StytchDispatchers
 import com.stytch.sdk.encryption.StytchEncryptionClient
 import com.stytch.sdk.persistence.StytchPlatformPersistenceClient
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,6 +96,20 @@ internal class B2BNetworkingClientTest {
             sessionManager = sessionManager,
             apiOverride = mockApi,
         )
+
+    @Test
+    fun `updateSessionAndReturnExpiration updates the session manager with the response data`() =
+        runTest(testDispatcher) {
+            val mockSession = mockk<ApiB2bSessionV1MemberSession>(relaxed = true)
+            every { mockSession.expiresAt } returns Clock.System.now() + 1.hours
+            val mockResponse = mockk<B2BSessionsAuthenticateResponse>(relaxed = true)
+            every { mockResponse.memberSession } returns mockSession
+            coEvery { mockApi.b2BSessionsAuthenticate(any()) } returns StytchDataResponse(mockResponse)
+
+            makeClient().updateSessionAndReturnExpiration()
+
+            coVerify(exactly = 1) { sessionManager.update(mockResponse) }
+        }
 
     @Test
     fun `updateSessionAndReturnExpiration returns memberSession expiresAt`() =

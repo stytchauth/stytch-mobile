@@ -53,7 +53,7 @@ internal class B2BNetworkingClient(
     override suspend fun updateSessionAndReturnExpiration(): Instant =
         try {
             val response = api.b2BSessionsAuthenticate(B2BSessionsAuthenticateRequest(configuration.defaultSessionDuration))
-            middleware.onSuccess(response)
+            middleware.onSuccess(response.data)
             return response.data.memberSession.expiresAt
         } catch (e: ResponseException) {
             throw middleware.onError(e)
